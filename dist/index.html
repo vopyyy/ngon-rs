@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>n-gon</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
+<link rel="modulepreload" href="/ngon-30893c31036e5597.js" crossorigin=anonymous integrity="sha384-ktZewxLS6UmRJ7ZwPb40h11bGeQ5klI1JwB91CtWhmxhFvS7X3dgbWdhLoTuAX30"><link rel="preload" href="/ngon-30893c31036e5597_bg.wasm" crossorigin=anonymous integrity="sha384-tEQP7KHMRgH/GQpBDlOZrCI4lLxHqayMdu0+ARNqHwOP1UomjGBUGhbgPsfi0ZzS" as="fetch" type="application/wasm"></head>
+<body>
+  
+<script type="module" nonce="WOGSKkPtLn01rlNBk19x2w==">
+import init, * as bindings from '/ngon-30893c31036e5597.js';
+const wasm = await init({ module_or_path: '/ngon-30893c31036e5597_bg.wasm' });
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script>
+</body>
+</html>
