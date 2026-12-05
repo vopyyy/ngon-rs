@@ -13,7 +13,7 @@ Published progressively at /ngon-rs/rust/ ; the real JS game stays at the site r
 ## Milestones
 - [x] M1 Matter.js port (bit-exact over 1500 frames, 166 bodies, constraints, compound, sleeping, events)
 - [x] oracle harness (original game runs headless; level "initial" = 24 map pieces, 3 bodies, 5 mobs, 1 powerup)
-- [ ] M2 core loop, player (move/jump/crouch/camera), level "initial", Canvas2D draw, wasm build at /rust/
+- [~] M2 core loop, player, camera, legs, level "initial" geometry + wire mobs, Canvas2D draw, HUD basics: DONE and published at /rust/ (frame-exact physics vs oracle). Remaining for M2: power-up orbs (difficulty/instructions/gun/heal/research), exit logic, title page/start flow, V8 pow/acos/exp/log.
 - [ ] M3 mobs/spawn, bullets, guns
 - [ ] M4 fields, techs, powerups, remaining levels, UI
 - [ ] M5 mods
@@ -23,3 +23,6 @@ Published progressively at /ngon-rs/rust/ ; the real JS game stays at the site r
 * Bodies.fromVertices: poly-decomp is NOT loaded (commented out in index.html) -> convex sort / hull only.
 * Body.create evaluates the final Body.set({axes,area,mass,inertia}) args before applying (setMass clobbers inertia then setInertia restores).
 * Collision._findSupports returns a shared array: fallback `p[g++]=m[0]` becomes x[0] (vertex of A). Already replicated.
+
+## IMPORTANT
+* The shipped bundle (ngon-rs/index.html) is MODDED and differs from /tmp/ngsrc n-gon-master in places (e.g. damage-bar uses 0.63 not 0.53, real start power-ups list). The oracle must eventually load the modded bundle's JS, not master. Diff them before porting each system.

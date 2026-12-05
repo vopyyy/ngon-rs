@@ -48,6 +48,13 @@ pub struct M {
     pub pos: V,
     pub immune_cycle: f64,
     pub mass: f64,
+    pub health: f64,
+    pub max_health: f64,
+    pub energy: f64,
+    pub max_energy: f64,
+    pub field_regen: f64,
+    pub field_cd_cycle: f64,
+    pub is_reduced_regen: f64,
 }
 
 pub struct State {
@@ -160,6 +167,13 @@ impl Game {
             pos: V { x: 0.0, y: 0.0 },
             immune_cycle: 0.0,
             mass: 5.0,
+            health: 0.25,
+            max_health: 1.0,
+            energy: 1.0,
+            max_energy: 1.0,
+            field_regen: 0.001,
+            field_cd_cycle: 616.0,
+            is_reduced_regen: 1.0,
         };
         let s = State {
             m,
@@ -237,6 +251,15 @@ impl Game {
         self.view.flip_legs = if self.view.angle > -std::f64::consts::PI / 2.0 && self.view.angle < std::f64::consts::PI / 2.0 { 1.0 } else { -1.0 };
         self.view.calc_leg(0.0, 0.0, m.vx, m.on_ground, m.y_off);
         m.y_off = m.y_off * 0.85 + m.y_off_goal * 0.15;
+        // m.hold (field emitter, no input): drawRegenEnergy -> regenEnergy
+        if m.energy <= m.max_energy {
+            if m.immune_cycle < m.cycle as f64 && m.field_cd_cycle < m.cycle as f64 {
+                m.energy += m.field_regen * m.is_reduced_regen;
+            }
+            if m.energy < 0.0 {
+                m.energy = 0.0;
+            }
+        }
         // simulation.runEphemera (zoom transition)
         self.view.run_zoom_ephemera();
     }

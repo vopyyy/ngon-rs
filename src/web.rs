@@ -53,6 +53,35 @@ fn build_map_path(game: &Game) -> Path2d {
     p
 }
 
+fn el(id: &str) -> web_sys::HtmlElement {
+    window().document().unwrap().get_element_by_id(id).unwrap().dyn_into().unwrap()
+}
+
+/// DOM HUD (m.displayHealth, field name, defense/damage bars, level console line)
+fn setup_hud(app: &App) {
+    let m = &app.game.s.m;
+    for id in ["guns", "field", "health", "health-bg", "right-HUD", "defense-bar", "damage-bar"] {
+        let _ = el(id).style().set_property("display", "inline");
+    }
+    let hp = el("health");
+    let w = (300.0 * m.max_health * (m.health.max(0.0) / m.max_health).powf(1.4)).floor();
+    let _ = hp.style().set_property("width", &format!("{}px", w));
+    let color = if m.health < 0.0 { "#f00" } else if m.health == m.max_health { "rgb(9, 245, 166)" } else { "rgb(51, 162, 125)" };
+    let _ = hp.style().set_property("border-right-color", color);
+    let _ = el("health-bg").style().set_property("width", "300px");
+    el("field").set_inner_html("field emitter");
+    let _ = el("defense-bar").style().set_property("width", "0px");
+    update_damage_bar(app);
+    el("text-log").set_inner_html("<span class=\"color-var\">level</span>.onLevel <span class=\"color-symbol\">=</span> \"<span class=\"color-text\">initial</span>\"");
+}
+
+fn update_damage_bar(app: &App) {
+    // tech.damageAdjustments() = 1 at the start of a run
+    let damage = 1.0f64;
+    let h = ((0.25 * damage - 0.25).atan() + 0.25) * 0.63 * app.game.view.height;
+    let _ = el("damage-bar").style().set_property("height", &format!("{}px", h.floor()));
+}
+
 fn setup_canvas(app: &mut App) {
     let w = window().inner_width().unwrap().as_f64().unwrap();
     let h = window().inner_height().unwrap().as_f64().unwrap();
@@ -62,6 +91,7 @@ fn setup_canvas(app: &mut App) {
     app.ctx.set_line_join("round");
     app.ctx.set_line_cap("round");
     app.game.view.resize(w, h);
+    update_damage_bar(app);
 }
 
 fn draw_leg(ctx: &CanvasRenderingContext2d, hip: (f64, f64), knee: (f64, f64), foot: (f64, f64), flip: f64, on_ground: bool, stroke: &str) {
@@ -246,6 +276,23 @@ fn render(app: &mut App) {
         ctx.restore();
     }
 
+    // m.hold -> m.drawRegenEnergy (field emitter, nothing held)
+    {
+        let m = &g.s.m;
+        let (y_off, height, range) = (m.pos.y - 50.0, 10.0, 60.0);
+        if m.energy > m.max_energy {
+            let width = range * ((m.energy + 1.0 - m.max_energy).ln() + m.max_energy);
+            set_fill(ctx, "#0cf");
+            ctx.fill_rect(m.pos.x - width / 2.0, y_off, width, height);
+        } else {
+            let x_off = m.pos.x - range * m.max_energy / 2.0;
+            set_fill(ctx, "rgba(0, 0, 0, 0.4)");
+            ctx.fill_rect(x_off, y_off, range * m.max_energy, height);
+            set_fill(ctx, "#0cf");
+            ctx.fill_rect(x_off, y_off, range * m.energy, height);
+        }
+    }
+
     // level.customTopLayer
     set_fill(ctx, "rgba(0,255,255,0.05)");
     ctx.fill_rect(2600.0, -600.0, 400.0, 300.0);
@@ -333,6 +380,7 @@ pub fn start() {
     // simulation.setZoom after the canvas size is known
     let zs = app.game.view.zoom_scale;
     app.game.view.set_zoom(zs);
+    setup_hud(&app);
     APP.with(|a| *a.borrow_mut() = Some(app));
 
     let kd = Closure::wrap(Box::new(|e: web_sys::KeyboardEvent| key_set(&e.code(), true)) as Box<dyn FnMut(_)>);
