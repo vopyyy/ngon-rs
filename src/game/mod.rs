@@ -3,6 +3,7 @@
 
 pub mod level;
 pub mod player;
+pub mod view;
 
 pub use player::{Game, Input};
 

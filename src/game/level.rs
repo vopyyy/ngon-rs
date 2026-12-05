@@ -27,7 +27,10 @@ impl Game {
 
     /// level.initial() geometry, in source order (mobs/power-ups/draw code not ported yet).
     pub fn level_initial(&mut self) {
-        self.s.wire_head_active = true; // spawn.wireHead() (the only wire mob that touches the player)
+        use super::player::WireKind;
+        for k in [WireKind::Foot, WireKind::FootLeft, WireKind::Knee, WireKind::KneeLeft, WireKind::Head] {
+            self.spawn_wire(k);
+        }
         self.map_rect(2025.0, 0.0, 150.0, 50.0); // lid to floor hole
         self.set_pos_to_spawn(460.0, -100.0);
         self.map_rect(2800.0, -335.0 + 25.0, 100.0, 100.0); // exit bump
@@ -57,6 +60,12 @@ impl Game {
         self.body_rect(2425.0, -120.0, 70.0, 50.0);
         self.body_rect(2400.0, -100.0, 100.0, 60.0);
         self.body_rect(2500.0, -150.0, 100.0, 130.0); // exit step
+        self.view.set_zoom(1000.0); // simulation.zoomScale = 1000
+        self.view.zoom_transition(1600.0); // level.defaultZoom = 1600
         self.add_map_to_world(); // level.addToWorld
+        // simulation.setupCamera(player.position)
+        let p = &self.engine.bodies[self.s.player];
+        let pos = crate::matter::V { x: p.position.x, y: self.engine.bodies[self.s.player_body].position.y - self.s.m.y_off };
+        self.view.setup_camera(pos);
     }
 }

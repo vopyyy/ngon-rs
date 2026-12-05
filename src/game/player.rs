@@ -6,6 +6,7 @@ use crate::matter::collision::{self, Pair};
 use crate::matter::engine::{Engine, Handler};
 use crate::matter::geometry::{Bounds, V};
 use crate::matter::{shapes, vector};
+use super::view::View;
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Input {
@@ -61,14 +62,32 @@ pub struct State {
     pub player_head: usize,
     pub jump_sensor: usize,
     pub head_sensor: usize,
-    /// level 1 wire head mob (spawn.wireHead): `freeOfWires`
-    pub wire_head_free: bool,
-    pub wire_head_active: bool,
+    /// level 1 wire mobs (spawn.wireFoot ...), in creation order
+    pub wires: Vec<WireMob>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum WireKind {
+    Foot,
+    FootLeft,
+    Knee,
+    KneeLeft,
+    Head,
+}
+
+/// The five level 1 "wire" mobs: not really enemies, but real bodies that follow the player's limbs until they break free.
+pub struct WireMob {
+    pub kind: WireKind,
+    pub body: usize,
+    pub breaking_point: f64,
+    pub free: bool,
+    pub g: f64,
 }
 
 pub struct Game {
     pub engine: Engine,
     pub s: State,
+    pub view: View,
 }
 
 fn bo() -> BodyOptions {
@@ -78,6 +97,10 @@ fn bo() -> BodyOptions {
 impl Game {
     /// engine.js setup + m.spawn()
     pub fn new() -> Game {
+        Game::with_size(1280.0, 720.0)
+    }
+
+    pub fn with_size(w: f64, h: f64) -> Game {
         let mut engine = Engine::new();
         engine.gravity.scale = 0.0;
         engine.constraint_iterations = 1;
@@ -150,10 +173,9 @@ impl Game {
             player_head,
             jump_sensor,
             head_sensor,
-            wire_head_free: false,
-            wire_head_active: false,
+            wires: Vec::new(),
         };
-        Game { engine, s }
+        Game { engine, s, view: View::new(w, h) }
     }
 
     /// level.setPosToSpawn
@@ -166,6 +188,7 @@ impl Game {
         b[s.player].force = V { x: 0.0, y: 0.0 };
         b.set_position(s.player, V { x, y });
         b.set_velocity(s.player, V { x: 0.0, y: 0.0 });
+        self.view.set_pos_to_spawn(x, y);
     }
 
     /// level.addToWorld
@@ -202,10 +225,116 @@ impl Game {
             self.s.air_control(&mut self.engine);
         }
         self.s.move_(&self.engine);
-        self.s.wire_head_do(&mut self.engine);
-        // m.draw: smooth leg height (drawing itself is not ported yet)
+        // m.look, simulation.camera
+        self.view.look(self.s.m.pos);
+        self.view.camera();
+        self.wires_loop();
+        // m.draw (defaultDraw): walk cycle, legs, leg height
         let m = &mut self.s.m;
+        self.view.walk_cycle += self.view.flip_legs * m.vx;
+        self.view.calc_leg(std::f64::consts::PI, -3.0, m.vx, m.on_ground, m.y_off);
+        self.view.flip_legs = if self.view.angle > -std::f64::consts::PI / 2.0 && self.view.angle < std::f64::consts::PI / 2.0 { 1.0 } else { -1.0 };
+        self.view.calc_leg(0.0, 0.0, m.vx, m.on_ground, m.y_off);
         m.y_off = m.y_off * 0.85 + m.y_off_goal * 0.15;
+        // simulation.runEphemera (zoom transition)
+        self.view.run_zoom_ephemera();
+    }
+}
+
+impl Game {
+    /// spawn.wireFoot/FootLeft/Knee/KneeLeft/Head: mobs.spawn(...) + the property writes of each function.
+    pub fn spawn_wire(&mut self, kind: WireKind) {
+        let (bp, radius, g) = match kind {
+            WireKind::Foot => (1350.0, 2.0, 0.0003),
+            WireKind::FootLeft => (1325.0, 2.0, 0.0003),
+            WireKind::Knee => (1425.0, 2.0, 0.0003),
+            WireKind::KneeLeft => (1400.0, 2.0, 0.0003),
+            WireKind::Head => (1300.0, 7.5, 0.0004),
+        };
+        // mobs.spawn(x, y, sides = 0, radius, color)
+        let mut o = BodyOptions::default();
+        o.density = Some(0.001);
+        o.friction_air = Some(0.005);
+        o.restitution = Some(0.5);
+        o.collision_filter = Some(CollisionFilter { group: 0, category: cat::MOB, mask: cat::PLAYER | cat::MAP | cat::BODY | cat::BULLET | cat::MOB });
+        let b = &mut self.engine.bodies;
+        let i = shapes::polygon(b, bp, -100.0, 0, radius, &o, None);
+        self.engine.add_body(i);
+        let b = &mut self.engine.bodies[i];
+        b.collision_filter.category = cat::BODY;
+        b.collision_filter.mask = cat::MAP;
+        b.restitution = 0.0;
+        b.friction_air = 0.01;
+        if matches!(kind, WireKind::Knee | WireKind::KneeLeft | WireKind::Head) {
+            b.friction_static = 1.0;
+            b.friction = 1.0;
+        }
+        self.s.wires.push(WireMob { kind, body: i, breaking_point: bp, free: false, g });
+    }
+
+    /// mobs.loop(): runs the wire mobs' do() from the last mob to the first.
+    pub fn wires_loop(&mut self) {
+        let pi = std::f64::consts::PI;
+        for wi in (0..self.s.wires.len()).rev() {
+            let (kind, body, bp, free, g) = {
+                let w = &self.s.wires[wi];
+                (w.kind, w.body, w.breaking_point, w.free, w.g)
+            };
+            let b = &mut self.engine.bodies;
+            if free {
+                let mass = b[body].mass;
+                b[body].force.y += mass * g;
+                continue;
+            }
+            let m_pos = self.s.m.pos;
+            if m_pos.x > bp {
+                self.s.wires[wi].free = true;
+                match kind {
+                    WireKind::Foot => b[body].force.x += -0.0006,
+                    WireKind::FootLeft => b[body].force.x += -0.0005,
+                    WireKind::Knee => b[body].force.x -= 0.0004,
+                    WireKind::KneeLeft => b[body].force.x += -0.0003,
+                    WireKind::Head => {
+                        b[body].force.x += -0.003;
+                        let p = self.s.player;
+                        b[p].force.x += 0.06;
+                    }
+                }
+            }
+            let vx = self.s.m.vx;
+            let og = self.s.m.on_ground;
+            let yo = self.s.m.y_off;
+            match kind {
+                WireKind::Head => {
+                    // player is extra heavy from wires
+                    let p = self.s.player;
+                    let v = b[p].velocity;
+                    b.set_velocity(p, V { x: v.x, y: v.y + 0.3 });
+                    if m_pos.x > 700.0 && b[p].velocity.x > -2.0 {
+                        let mut wf = 0.75 * (0.6f64).min((0.0f64).max(100.0 / (bp - m_pos.x)));
+                        if !self.s.m.on_ground {
+                            wf *= 3.0;
+                        }
+                        let v = b[p].velocity;
+                        b.set_velocity(p, V { x: v.x - wf, y: v.y });
+                    }
+                    // move to player
+                    let a = self.view.angle;
+                    let pos = V { x: m_pos.x + 42.0 * crate::matter::fmath::cos(a + pi), y: m_pos.y + 42.0 * crate::matter::fmath::sin(a + pi) };
+                    b.set_position(body, pos);
+                }
+                WireKind::Foot | WireKind::FootLeft | WireKind::Knee | WireKind::KneeLeft => {
+                    let (co, off) = if matches!(kind, WireKind::FootLeft | WireKind::KneeLeft) { (pi, -3.0) } else { (0.0, 0.0) };
+                    self.view.calc_leg(co, off, vx, og, yo);
+                    let v = &self.view;
+                    let pos = match kind {
+                        WireKind::Foot | WireKind::FootLeft => V { x: m_pos.x + v.flip_legs * v.foot.x - 5.0, y: m_pos.y + v.foot.y - 1.0 },
+                        _ => V { x: m_pos.x + v.flip_legs * v.knee.x - 5.0, y: m_pos.y + v.knee.y },
+                    };
+                    b.set_position(body, pos);
+                }
+            }
+        }
     }
 }
 
@@ -217,29 +346,6 @@ impl State {
         self.m.pos.y = e.bodies[self.player_body].position.y - self.m.y_off;
         self.m.vx = p.velocity.x;
         self.m.vy = p.velocity.y;
-    }
-
-    /// spawn.wireHead().do (level 1 only): the cable makes the player heavy and slows them until it breaks at x = 1300.
-    pub fn wire_head_do(&mut self, e: &mut Engine) {
-        if !self.wire_head_active || self.wire_head_free {
-            return;
-        }
-        let breaking_point = 1300.0;
-        let p = self.player;
-        if self.m.pos.x > breaking_point {
-            self.wire_head_free = true;
-            e.bodies[p].force.x += 0.06;
-        }
-        let v = e.bodies[p].velocity;
-        e.bodies.set_velocity(p, V { x: v.x, y: v.y + 0.3 });
-        if self.m.pos.x > 700.0 && e.bodies[p].velocity.x > -2.0 {
-            let mut wf = 0.75 * (0.6f64).min((0.0f64).max(100.0 / (breaking_point - self.m.pos.x)));
-            if !self.m.on_ground {
-                wf *= 3.0;
-            }
-            let v = e.bodies[p].velocity;
-            e.bodies.set_velocity(p, V { x: v.x - wf, y: v.y });
-        }
     }
 
     /// m.checkHeadClear: Query.collides(headSensor, map).length === 0

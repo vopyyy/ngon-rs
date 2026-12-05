@@ -180,8 +180,140 @@ pub fn sin(x: f64) -> f64 {
     }
 }
 
+const ATANHI: [f64; 4] = [4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00];
+const ATANLO: [f64; 4] = [2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17];
+const AT: [f64; 11] = [
+    3.33333333333329318027e-01,
+    -1.99999999998764832476e-01,
+    1.42857142725034663711e-01,
+    -1.11111104054623557880e-01,
+    9.09088713343650656196e-02,
+    -7.69187620504482999495e-02,
+    6.66107313738753120669e-02,
+    -5.83357013379057348645e-02,
+    4.97687799461593236017e-02,
+    -3.65315727442169155270e-02,
+    1.62858201153657823623e-02,
+];
+
+/// V8 ieee754::atan
+pub fn atan(x0: f64) -> f64 {
+    let mut x = x0;
+    let hx = hi(x);
+    let ix = hx & 0x7FFFFFFF;
+    let id: i32;
+    if ix >= 0x44100000 {
+        let low = x.to_bits() as u32;
+        if ix > 0x7FF00000 || (ix == 0x7FF00000 && low != 0) {
+            return x + x;
+        }
+        return if hx > 0 { ATANHI[3] + ATANLO[3] } else { -ATANHI[3] - ATANLO[3] };
+    }
+    if ix < 0x3FDC0000 {
+        if ix < 0x3E400000 {
+            return x;
+        }
+        id = -1;
+    } else {
+        x = x.abs();
+        if ix < 0x3FF30000 {
+            if ix < 0x3FE60000 {
+                id = 0;
+                x = (2.0 * x - 1.0) / (2.0 + x);
+            } else {
+                id = 1;
+                x = (x - 1.0) / (x + 1.0);
+            }
+        } else if ix < 0x40038000 {
+            id = 2;
+            x = (x - 1.5) / (1.0 + 1.5 * x);
+        } else {
+            id = 3;
+            x = -1.0 / x;
+        }
+    }
+    let z = x * x;
+    let w = z * z;
+    let s1 = z * (AT[0] + w * (AT[2] + w * (AT[4] + w * (AT[6] + w * (AT[8] + w * AT[10])))));
+    let s2 = w * (AT[1] + w * (AT[3] + w * (AT[5] + w * (AT[7] + w * AT[9]))));
+    if id < 0 {
+        x - x * (s1 + s2)
+    } else {
+        let z = ATANHI[id as usize] - ((x * (s1 + s2) - ATANLO[id as usize]) - x);
+        if hx < 0 {
+            -z
+        } else {
+            z
+        }
+    }
+}
+
+/// V8 ieee754::atan2
 pub fn atan2(y: f64, x: f64) -> f64 {
-    libm::atan2(y, x)
+    let tiny = 1.0e-300f64;
+    let pi_o_4 = 7.8539816339744827900E-01;
+    let pi_o_2 = 1.5707963267948965580E+00;
+    let pi = 3.1415926535897931160E+00;
+    let pi_lo = 1.2246467991473531772E-16;
+    let hx = hi(x);
+    let lx = x.to_bits() as u32;
+    let ix = hx & 0x7FFFFFFF;
+    let hy = hi(y);
+    let ly = y.to_bits() as u32;
+    let iy = hy & 0x7FFFFFFF;
+    if (ix as u32 | ((lx | lx.wrapping_neg()) >> 31)) > 0x7FF00000 || (iy as u32 | ((ly | ly.wrapping_neg()) >> 31)) > 0x7FF00000 {
+        return x + y;
+    }
+    if (hx.wrapping_sub(0x3FF00000) as u32 | lx) == 0 {
+        return atan(y);
+    }
+    let mut m = ((hy >> 31) & 1) | ((hx >> 30) & 2);
+    if (iy as u32 | ly) == 0 {
+        return match m {
+            0 | 1 => y,
+            2 => pi + tiny,
+            _ => -pi - tiny,
+        };
+    }
+    if (ix as u32 | lx) == 0 {
+        return if hy < 0 { -pi_o_2 - tiny } else { pi_o_2 + tiny };
+    }
+    if ix == 0x7FF00000 {
+        if iy == 0x7FF00000 {
+            return match m {
+                0 => pi_o_4 + tiny,
+                1 => -pi_o_4 - tiny,
+                2 => 3.0 * pi_o_4 + tiny,
+                _ => -3.0 * pi_o_4 - tiny,
+            };
+        } else {
+            return match m {
+                0 => 0.0,
+                1 => -0.0,
+                2 => pi + tiny,
+                _ => -pi - tiny,
+            };
+        }
+    }
+    if iy == 0x7FF00000 {
+        return if hy < 0 { -pi_o_2 - tiny } else { pi_o_2 + tiny };
+    }
+    let k = (iy - ix) >> 20;
+    let z;
+    if k > 60 {
+        z = pi_o_2 + 0.5 * pi_lo;
+        m &= 1;
+    } else if hx < 0 && k < -60 {
+        z = 0.0;
+    } else {
+        z = atan((y / x).abs());
+    }
+    match m {
+        0 => z,
+        1 => -z,
+        2 => pi - (z - pi_lo),
+        _ => (z - pi_lo) - pi,
+    }
 }
 pub fn acos(x: f64) -> f64 {
     libm::acos(x)

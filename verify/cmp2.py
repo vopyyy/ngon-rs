@@ -1,7 +1,7 @@
 import sys
 a=[l.split() for l in open(sys.argv[1]) if l[0].isdigit()]
 b=[l.split() for l in open(sys.argv[2]) if l[0].isdigit()]
-names=['f','px','py','vx','vy','gnd','crouch','yOff','hlcd']
+names=sys.argv[3].split(',') if len(sys.argv)>3 else ['f','px','py','vx','vy','gnd','crouch','yOff','hlcd']
 bad=0
 for ra,rb in zip(a,b):
     for k,(x,y) in enumerate(zip(ra,rb)):
