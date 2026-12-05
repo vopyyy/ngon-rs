@@ -27,6 +27,20 @@ export function debug_set_pos(x, y) {
 }
 
 /**
+ * test hook: spawn a power up next to the player
+ * @param {string} name
+ * @param {number} dx
+ * @param {number} dy
+ */
+export function debug_spawn(name, dx, dy) {
+    const val2 = +dx;
+    const val3 = +dy;
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.debug_spawn(ptr0, len0, val2, val3);
+}
+
+/**
  * @returns {string}
  */
 export function debug_state() {
@@ -352,12 +366,12 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("KeyboardEvent")], shim_idx: 13, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__9);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__10);
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("MouseEvent")], shim_idx: 13, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__10);
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__11);
             return ret;
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
@@ -393,12 +407,12 @@ function wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_
     wasm.wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__9(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__9(arg0, arg1, arg2);
-}
-
 function wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__10(arg0, arg1, arg2) {
     wasm.wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__10(arg0, arg1, arg2);
+}
+
+function wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__11(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_73ee662591757373___convert__closures_____invoke___web_sys_17b8dc0472e10aeb___features__gen_MouseEvent__MouseEvent______true__11(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_73ee662591757373___convert__closures_____invoke___f64______true_(arg0, arg1, arg2) {
