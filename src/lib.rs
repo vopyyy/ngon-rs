@@ -2,3 +2,7 @@
 
 pub mod game;
 pub mod matter;
+pub mod wires;
+
+#[cfg(target_arch = "wasm32")]
+pub mod web;

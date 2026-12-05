@@ -33,6 +33,8 @@ pub struct View {
     pub leg_length2: f64,
     /// simulation.ephemera "zoom" transition: (target, count)
     pub zoom_fx: Option<(f64, f64)>,
+    /// snapshot of the back leg (hip, knee, foot) as computed by calcLeg(PI, -3), for drawing
+    pub leg_back: (V, V, V),
 }
 
 impl View {
@@ -65,6 +67,7 @@ impl View {
             leg_length1: 55.0,
             leg_length2: 45.0,
             zoom_fx: None,
+            leg_back: (V { x: 0.0, y: 0.0 }, V { x: 0.0, y: 0.0 }, V { x: 0.0, y: 0.0 }),
         };
         v.set_zoom(1000.0);
         v

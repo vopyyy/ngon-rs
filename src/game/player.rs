@@ -233,6 +233,7 @@ impl Game {
         let m = &mut self.s.m;
         self.view.walk_cycle += self.view.flip_legs * m.vx;
         self.view.calc_leg(std::f64::consts::PI, -3.0, m.vx, m.on_ground, m.y_off);
+        self.view.leg_back = (self.view.hip, self.view.knee, self.view.foot);
         self.view.flip_legs = if self.view.angle > -std::f64::consts::PI / 2.0 && self.view.angle < std::f64::consts::PI / 2.0 { 1.0 } else { -1.0 };
         self.view.calc_leg(0.0, 0.0, m.vx, m.on_ground, m.y_off);
         m.y_off = m.y_off * 0.85 + m.y_off_goal * 0.15;
